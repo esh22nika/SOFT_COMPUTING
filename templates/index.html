@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Mumbai Weather Classifier</title>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;800&display=swap" rel="stylesheet" />
+  <style>
+    /* ── Reset & base ─────────────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:        #0b0e14;
+      --surface:   #111520;
+      --card:      #161b27;
+      --border:    #1e2638;
+      --accent:    #4af0c4;
+      --accent2:   #f0a84a;
+      --text:      #e8eaf2;
+      --muted:     #6b7492;
+      --danger:    #f05a4a;
+      --sunny:     #f0c94a;
+      --cloudy:    #8ab4f0;
+      --humid:     #a8d8a8;
+      --rain:      #6090d8;
+      --storm:     #c070f0;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Syne', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Animated grid background ─────────────────────────── */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(74,240,196,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(74,240,196,.04) 1px, transparent 1px);
+      background-size: 40px 40px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ── Layout ───────────────────────────────────────────── */
+    .page {
+      position: relative;
+      z-index: 1;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 48px 24px 80px;
+    }
+
+    /* ── Header ───────────────────────────────────────────── */
+    header {
+      text-align: center;
+      margin-bottom: 56px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-family: 'Space Mono', monospace;
+      font-size: 11px;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+      color: var(--accent);
+      border: 1px solid var(--accent);
+      border-radius: 2px;
+      padding: 4px 12px;
+      margin-bottom: 20px;
+      opacity: 0;
+      animation: fadeUp .5s .1s ease forwards;
+    }
+
+    h1 {
+      font-size: clamp(2rem, 5vw, 3.4rem);
+      font-weight: 800;
+      line-height: 1.05;
+      letter-spacing: -.02em;
+      opacity: 0;
+      animation: fadeUp .6s .2s ease forwards;
+    }
+
+    h1 span { color: var(--accent); }
+
+    .subtitle {
+      margin-top: 14px;
+      color: var(--muted);
+      font-size: .95rem;
+      font-weight: 400;
+      opacity: 0;
+      animation: fadeUp .6s .35s ease forwards;
+    }
+
+    /* ── Two-column grid ──────────────────────────────────── */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+    }
+
+    @media (max-width: 680px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+
+    /* ── Card ─────────────────────────────────────────────── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      opacity: 0;
+      animation: fadeUp .6s ease forwards;
+    }
+
+    .card:nth-child(1) { animation-delay: .45s; }
+    .card:nth-child(2) { animation-delay: .55s; }
+
+    .card-title {
+      font-size: .72rem;
+      font-family: 'Space Mono', monospace;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 20px;
+    }
+
+    /* ── Inputs ───────────────────────────────────────────── */
+    .input-group {
+      margin-bottom: 16px;
+    }
+
+    label {
+      display: flex;
+      justify-content: space-between;
+      font-size: .8rem;
+      font-weight: 600;
+      color: var(--muted);
+      margin-bottom: 6px;
+      letter-spacing: .04em;
+    }
+
+    label .unit {
+      font-family: 'Space Mono', monospace;
+      font-size: .72rem;
+      color: var(--border);
+      font-weight: 400;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      color: var(--text);
+      font-family: 'Space Mono', monospace;
+      font-size: .9rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color .2s, box-shadow .2s;
+      -moz-appearance: textfield;
+    }
+
+    input[type="number"]::-webkit-outer-spin-button,
+    input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+    input[type="number"]:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(74,240,196,.12);
+    }
+
+    /* ── Button ───────────────────────────────────────────── */
+    .btn-predict {
+      width: 100%;
+      margin-top: 8px;
+      padding: 14px;
+      background: var(--accent);
+      color: var(--bg);
+      font-family: 'Syne', sans-serif;
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: .04em;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s, background .2s;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .btn-predict:hover {
+      background: #72f5d4;
+      box-shadow: 0 0 24px rgba(74,240,196,.35);
+      transform: translateY(-1px);
+    }
+
+    .btn-predict:active { transform: translateY(0); }
+
+    .btn-predict.loading { pointer-events: none; opacity: .7; }
+
+    /* ── Result panel ─────────────────────────────────────── */
+    .result-card {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 28px;
+      background: var(--card);
+      grid-column: 1 / -1;
+      display: none;
+      opacity: 0;
+      animation: fadeUp .5s ease forwards;
+    }
+
+    .result-card.visible { display: block; }
+
+    .result-top {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+    }
+
+    .weather-icon {
+      font-size: 3.5rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 16px currentColor);
+    }
+
+    .result-label {
+      flex: 1;
+    }
+
+    .result-label .tag {
+      font-family: 'Space Mono', monospace;
+      font-size: .7rem;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+
+    .result-label .prediction {
+      font-size: 2.2rem;
+      font-weight: 800;
+      letter-spacing: -.02em;
+    }
+
+    .confidence-pill {
+      font-family: 'Space Mono', monospace;
+      font-size: .8rem;
+      padding: 6px 14px;
+      border-radius: 99px;
+      border: 1px solid;
+      font-weight: 700;
+    }
+
+    /* ── Probability bars ─────────────────────────────────── */
+    .prob-list { display: flex; flex-direction: column; gap: 10px; }
+
+    .prob-item {}
+
+    .prob-header {
+      display: flex;
+      justify-content: space-between;
+      font-size: .78rem;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: var(--muted);
+    }
+
+    .prob-header .pct {
+      font-family: 'Space Mono', monospace;
+      color: var(--text);
+    }
+
+    .bar-track {
+      height: 6px;
+      background: var(--surface);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+
+    .bar-fill {
+      height: 100%;
+      border-radius: 99px;
+      width: 0;
+      transition: width .8s cubic-bezier(.25,1,.5,1);
+    }
+
+    /* ── Error ────────────────────────────────────────────── */
+    .error-msg {
+      display: none;
+      background: rgba(240,90,74,.1);
+      border: 1px solid var(--danger);
+      border-radius: 8px;
+      color: var(--danger);
+      font-size: .85rem;
+      padding: 10px 14px;
+      margin-top: 10px;
+      font-family: 'Space Mono', monospace;
+    }
+
+    /* ── Animations ───────────────────────────────────────── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(18px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Spinner ──────────────────────────────────────────── */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(0,0,0,.2);
+      border-top-color: var(--bg);
+      border-radius: 50%;
+      animation: spin .6s linear infinite;
+      vertical-align: middle;
+      margin-right: 8px;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ── Footer note ──────────────────────────────────────── */
+    .footer-note {
+      margin-top: 48px;
+      text-align: center;
+      font-family: 'Space Mono', monospace;
+      font-size: .72rem;
+      color: var(--border);
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+
+    <header>
+      <div class="badge">LVQ ANN · MLP (128, 64)</div>
+      <h1>Mumbai <span>Weather</span><br>Classifier</h1>
+      <p class="subtitle">LVQ2.1 + Genetic Algorithm + ANN &mdash; enter sensor readings to predict weather state</p>
+    </header>
+
+    <div class="main-grid">
+
+      <!-- Input card left -->
+      <div class="card">
+        <p class="card-title">Atmospheric Readings</p>
+
+        <div class="input-group">
+          <label>Temperature <span class="unit">°C</span></label>
+          <input type="number" id="temperature" placeholder="e.g. 32" step="0.1" />
+        </div>
+        <div class="input-group">
+          <label>Humidity <span class="unit">%</span></label>
+          <input type="number" id="humidity" placeholder="e.g. 75" min="0" max="100" step="0.1" />
+        </div>
+        <div class="input-group">
+          <label>Rainfall <span class="unit">mm</span></label>
+          <input type="number" id="rainfall" placeholder="e.g. 12.5" min="0" step="0.1" />
+        </div>
+
+        <button class="btn-predict" id="predictBtn" onclick="predict()">
+          Classify Weather
+        </button>
+        <div class="error-msg" id="errorMsg"></div>
+      </div>
+
+      <!-- Input card right -->
+      <div class="card">
+        <p class="card-title">Environmental Sensors</p>
+
+        <div class="input-group">
+          <label>Wind Speed <span class="unit">km/h</span></label>
+          <input type="number" id="windspeed" placeholder="e.g. 18" min="0" step="0.1" />
+        </div>
+        <div class="input-group">
+          <label>Solar Radiation <span class="unit">W/m²</span></label>
+          <input type="number" id="solar" placeholder="e.g. 320" min="0" step="1" />
+        </div>
+        <div class="input-group">
+          <label>Atmospheric Pressure <span class="unit">hPa</span></label>
+          <input type="number" id="pressure" placeholder="e.g. 1008" min="0" step="0.1" />
+        </div>
+
+        <!-- quick presets -->
+        <p class="card-title" style="margin-top:20px;margin-bottom:10px">Quick Presets</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="preset-btn" onclick="loadPreset('sunny')">☀️ Sunny</button>
+          <button class="preset-btn" onclick="loadPreset('storm')">⛈ Storm</button>
+          <button class="preset-btn" onclick="loadPreset('humid')">💧 Humid</button>
+          <button class="preset-btn" onclick="loadPreset('cloudy')">🌥 Cloudy</button>
+        </div>
+
+        <!-- live Mumbai weather -->
+        <p class="card-title" style="margin-top:20px;margin-bottom:10px">Live Data</p>
+        <button class="preset-btn live-btn" id="liveBtn" onclick="fetchLive()" style="width:100%;justify-content:center;padding:9px 14px;border-color:#4af0c4;color:#4af0c4;">
+          <span id="liveBtnIcon">📡</span>&nbsp; Load Live Mumbai Weather
+        </button>
+        <label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-family:'Space Mono',monospace;font-size:.7rem;color:#6b7492;letter-spacing:0;">
+          <input type="checkbox" id="liveUseFeels" />
+          Use “feels like” temperature
+        </label>
+        <div id="liveStatus" style="display:none;margin-top:8px;font-family:'Space Mono',monospace;font-size:.7rem;color:#6b7492;"></div>
+      </div>
+
+      <!-- Result card (full-width) -->
+      <div class="result-card" id="resultCard">
+        <div class="result-top">
+          <div class="weather-icon" id="weatherIcon"></div>
+          <div class="result-label">
+            <div class="tag">Predicted Weather State</div>
+            <div class="prediction" id="predictionText"></div>
+          </div>
+          <div class="confidence-pill" id="confidencePill"></div>
+        </div>
+
+        <p class="card-title">Class Probabilities</p>
+        <div class="prob-list" id="probList"></div>
+      </div>
+
+    </div><!-- /main-grid -->
+
+    <p class="footer-note">Model: sklearn MLPClassifier · 16 features (6 base + 10 engineered) · 5-class classification</p>
+  </div>
+
+  <style>
+    .preset-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      color: var(--muted);
+      font-family: 'Syne', sans-serif;
+      font-size: .78rem;
+      padding: 5px 11px;
+      cursor: pointer;
+      transition: border-color .2s, color .2s;
+    }
+    .preset-btn:hover { border-color: var(--accent); color: var(--text); }
+  </style>
+
+  <script>
+    const WEATHER_META = {
+      Sunny:  { icon: '☀️',  color: '#f0c94a' },
+      Cloudy: { icon: '🌥️', color: '#8ab4f0' },
+      Humid:  { icon: '💧',  color: '#a8d8a8' },
+      Rain:   { icon: '🌧️', color: '#6090d8' },
+      Storm:  { icon: '⛈️', color: '#c070f0' },
+    };
+
+    const PRESETS = {
+      sunny:  { temperature: 36, humidity: 30, rainfall: 0,   windspeed: 8,  solar: 480, pressure: 1014 },
+      storm:  { temperature: 27, humidity: 92, rainfall: 55,  windspeed: 62, solar: 20,  pressure: 995  },
+      humid:  { temperature: 31, humidity: 88, rainfall: 2,   windspeed: 6,  solar: 150, pressure: 1008 },
+      cloudy: { temperature: 28, humidity: 65, rainfall: 0.5, windspeed: 14, solar: 100, pressure: 1010 },
+    };
+
+    function loadPreset(key) {
+      const p = PRESETS[key];
+      Object.entries(p).forEach(([k, v]) => {
+        document.getElementById(k).value = v;
+      });
+      // clear live status when preset loaded
+      document.getElementById('liveStatus').style.display = 'none';
+    }
+
+    async function fetchLive() {
+      const btn    = document.getElementById('liveBtn');
+      const status = document.getElementById('liveStatus');
+      btn.disabled = true;
+      document.getElementById('liveBtnIcon').textContent = '⏳';
+      status.style.display = 'none';
+
+      try {
+        const res  = await fetch('/live-weather');
+        const data = await res.json();
+        if (!data.success) throw new Error(data.error);
+
+        // Fill in the fields
+        const air      = (data.temperature_air ?? data.temperature ?? 0);
+        const feels    = (data.temperature_feels_like ?? air);
+        const useFeels = document.getElementById('liveUseFeels').checked;
+        document.getElementById('temperature').value = (useFeels ? feels : air);
+        document.getElementById('humidity').value    = data.humidity;
+        document.getElementById('rainfall').value    = data.rainfall;
+        document.getElementById('windspeed').value   = data.windspeed;
+        document.getElementById('solar').value       = data.solar;
+        document.getElementById('pressure').value    = data.pressure;
+
+        // Format time
+        const t = data.time ? new Date(data.time).toLocaleTimeString('en-IN', {hour:'2-digit', minute:'2-digit'}) : '';
+        const tempNote = `Air ${air}°C, Feels ${feels}°C`;
+        status.textContent = `✓ Live data loaded — Mumbai as of ${t} (${tempNote})`;
+        status.style.color = '#4af0c4';
+        status.style.display = 'block';
+        document.getElementById('liveBtnIcon').textContent = '✓';
+      } catch(e) {
+        status.textContent = '⚠ Could not fetch live data: ' + e.message;
+        status.style.color = '#f05a4a';
+        status.style.display = 'block';
+        document.getElementById('liveBtnIcon').textContent = '📡';
+      } finally {
+        btn.disabled = false;
+      }
+    }
+
+    async function predict() {
+      const ids = ['temperature','humidity','rainfall','windspeed','solar','pressure'];
+      const data = {};
+      let valid = true;
+
+      ids.forEach(id => {
+        const val = document.getElementById(id).value.trim();
+        if (val === '') { valid = false; }
+        data[id] = val;
+      });
+
+      const errEl = document.getElementById('errorMsg');
+      if (!valid) {
+        errEl.textContent = 'Please fill in all six fields.';
+        errEl.style.display = 'block';
+        return;
+      }
+      errEl.style.display = 'none';
+
+      const btn = document.getElementById('predictBtn');
+      btn.classList.add('loading');
+      btn.innerHTML = '<span class="spinner"></span>Classifying…';
+
+      try {
+        const res  = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(data)
+        });
+        const json = await res.json();
+        if (!json.success) throw new Error(json.error || 'Prediction failed');
+        showResult(json);
+      } catch (e) {
+        errEl.textContent = '⚠ ' + e.message;
+        errEl.style.display = 'block';
+      } finally {
+        btn.classList.remove('loading');
+        btn.innerHTML = 'Classify Weather';
+      }
+    }
+
+    function showResult(json) {
+      const meta  = WEATHER_META[json.prediction] || { icon: '🌡️', color: '#aaa' };
+      const card  = document.getElementById('resultCard');
+      const probs = json.probabilities;
+
+      document.getElementById('weatherIcon').textContent    = meta.icon;
+      document.getElementById('predictionText').textContent = json.prediction;
+      document.getElementById('predictionText').style.color = meta.color;
+
+      const pill = document.getElementById('confidencePill');
+      pill.textContent       = json.confidence + '% confidence';
+      pill.style.color       = meta.color;
+      pill.style.borderColor = meta.color;
+      pill.style.background  = meta.color + '18';
+
+      const list   = document.getElementById('probList');
+      list.innerHTML = '';
+      const sorted = Object.entries(probs).sort((a,b) => b[1]-a[1]);
+
+      sorted.forEach(([label, pct]) => {
+        const m    = WEATHER_META[label] || { color: '#aaa' };
+        const item = document.createElement('div');
+        item.className = 'prob-item';
+        item.innerHTML = `
+          <div class="prob-header">
+            <span>${label}</span>
+            <span class="pct">${pct}%</span>
+          </div>
+          <div class="bar-track">
+            <div class="bar-fill" data-pct="${pct}" style="background:${m.color}"></div>
+          </div>`;
+        list.appendChild(item);
+      });
+
+      card.classList.add('visible');
+      card.style.animation = 'none';
+      void card.offsetWidth;
+      card.style.animation = 'fadeUp .5s ease forwards';
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          document.querySelectorAll('.bar-fill').forEach(el => {
+            el.style.width = el.dataset.pct + '%';
+          });
+        });
+      });
+
+      card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    document.addEventListener('keydown', e => { if (e.key === 'Enter') predict(); });
+  </script>
+</body>
+</html>
